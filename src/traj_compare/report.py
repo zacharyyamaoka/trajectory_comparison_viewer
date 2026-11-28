@@ -97,6 +97,29 @@ def _viewer_tags(assets: Path | str | None, report_dir: Path) -> dict[str, str]:
     }
 
 
+def _place_videos(payload: dict[str, Any], report_dir: Path) -> None:
+    """A ``Video`` given as a local file (``panels.Video(src=Path)``) is copied into ``videos/`` beside the report and
+    referenced from there, so the page carries its footage wherever it is copied. WHY a copy and not the absolute
+    path: a ``file://`` reference to the writer's disk breaks the moment the report is hosted or moved."""
+
+    import shutil
+
+    for tab in (payload.get("panels") or {}).get("tabs") or ():
+        if tab.get("kind") != "videos":
+            continue
+        for video in tab["videos"]:
+            file = video.pop("file", "")
+            if not file:
+                continue
+            source = Path(file)
+            digest = hashlib.sha1(source.read_bytes()).hexdigest()[:8]
+            target = report_dir / "videos" / f"{digest}-{source.name}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.is_file():
+                shutil.copyfile(source, target)
+            video["src"] = target.relative_to(report_dir).as_posix()
+
+
 def _colorize(payload: dict[str, Any]) -> None:
     index = 0
     for situation in payload["situations"]:
@@ -226,6 +249,7 @@ def write_comparison_report(
     for comparison in comparisons:
         payload = analyze_comparison(comparison)
         _colorize(payload)
+        _place_videos(payload, report_path.parent)
         # A saved HTML can recreate its Rerun layout from the embedded signals.
         # Keep native run bounds and limits, which downsampled plots cannot recover.
         situations = [*comparison.situations, comparison.target]

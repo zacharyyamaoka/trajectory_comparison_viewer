@@ -305,6 +305,7 @@ var TrajComparePanels = (function () {
   /* ---------------- a table of time-stamped rows ---------------- */
 
   function timeTable(page, record, host, panel) {
+    if (panel.layouts) return layoutTable(page, record, host, panel);
     var block = el('div', 'tc-pn-table-wrap', host);
     block.setAttribute('data-tc-time-table', panel.id);
     var hidden = {};
@@ -403,6 +404,407 @@ var TrajComparePanels = (function () {
     record.paints.push(paint);
     show();
     paint();
+  }
+
+  /* ---------------- an outline drawn five ways (TimeTable(layouts=True), round 5) ----------------
+   *
+   * Zach, 2026-11-28, on the recipe tree (Step › As Written › Primitive): "Please show 5 different ways to layout the
+   * same information." Every layout keeps the three levels (his: he likes the depth) and the time column, folds the
+   * same way and marks the row at the playhead the same way; they differ only in how a row says what it is. Picked in
+   * the bottom-right drop-down `[data-tc-tree-layout-pick]`, remembered (his standing rule for variants: an in-app
+   * drop-down, never a URL flag). Layout 1 is the recommendation. Temporary: the four not picked go once he picks.
+   *
+   *   1 python  Python outline: a # column, each As Written line as highlighted Python, each primitive as a kind badge
+   *             and its compact Python call (its set fields only, angles as deg(...)).
+   *   2 grid    Field columns: one fixed column per field a primitive can carry (joint, mode, target, speed, cap,
+   *             feedforward, waits and rules), one line per joint.
+   *   3 chips   Chips: each field a small key / value pill on the primitive's row.
+   *   4 detail  Outline + detail panel: a short tree; the row at the playhead (or the one clicked) written out in full
+   *             beside it, as Python and as a key / value table.
+   *   5 source  Annotated source: the recipe read as the Python file it is, step(...) around its lines, each line's
+   *             primitives as comments under it.
+   *
+   * Joint names: with aliases (J2 = Joint("elbow")), a switch between the short names and the real ones wherever a
+   * layout names a joint. A line As Written is never rewritten: it is shown exactly as typed. */
+
+  var TREE_LAYOUTS = [
+    { id: 'python', name: 'Python outline' },
+    { id: 'grid', name: 'Field columns' },
+    { id: 'chips', name: 'Chips' },
+    { id: 'detail', name: 'Outline + detail panel' },
+    { id: 'source', name: 'Annotated source' },
+  ];
+  var layoutTables = [];
+  function treeLayout() {
+    var chosen = recall('tree-layout', 'python');
+    return TREE_LAYOUTS.some(function (entry) { return entry.id === chosen; }) ? chosen : 'python';
+  }
+  function ensureTreeLayoutPicker() {
+    if (document.querySelector('[data-tc-tree-layout-pick]')) return;
+    var box = el('label', 'tc-variant-pick', document.body);
+    box.setAttribute('data-tc-tree-layout-pick', '');
+    box.title = 'The recipe tree: five layouts of the same rows to compare (temporary, remembered)';
+    box.appendChild(document.createTextNode('Recipe tree'));
+    var select = el('select', '', box);
+    TREE_LAYOUTS.forEach(function (entry, index) {
+      var option = el('option', '', select, (index + 1) + ' · ' + entry.name + (index === 0 ? ' (recommended)' : ''));
+      option.value = entry.id;
+    });
+    select.value = treeLayout();
+    select.addEventListener('change', function () {
+      store('tree-layout', select.value);
+      layoutTables.forEach(function (table) { table.render(); });
+    });
+  }
+
+  // Python, highlighted: comments, strings, numbers, keywords, calls, names, punctuation. Text is never changed.
+  var PY_TOKEN = /(#[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b)|(\b(?:True|False|None|and|or|not|in|is|lambda|def|return|for|if|else)\b)|([A-Za-z_]\w*)(?=\s*\()|([A-Za-z_]\w*)|([()[\]{},.=+\-*/:<>→;])/g;
+  var PY_CLASSES = ['com', 'str', 'num', 'kw', 'fn', 'name', 'op'];
+  function python(parent, code, names) {
+    String(code).split('\n').forEach(function (line, index) {
+      var holder = el('span', 'tc-py-line', parent);
+      var last = 0, match;
+      PY_TOKEN.lastIndex = 0;
+      while ((match = PY_TOKEN.exec(line)) !== null) {
+        if (match.index > last) holder.appendChild(document.createTextNode(line.slice(last, match.index)));
+        var group = 1;
+        while (group < match.length && match[group] === undefined) group += 1;
+        var kind = PY_CLASSES[group - 1];
+        if (kind === 'name' && names && names[match[0]]) kind = 'var';
+        el('span', 'tc-py-' + kind, holder, match[0]);
+        last = PY_TOKEN.lastIndex;
+      }
+      if (last < line.length) holder.appendChild(document.createTextNode(line.slice(last)));
+    });
+    return parent;
+  }
+
+  function layoutTable(page, record, host, panel) {
+    ensureTreeLayoutPicker();
+    var block = el('div', 'tc-pn-table-wrap tc-pn-tree', host);
+    block.setAttribute('data-tc-time-table', panel.id);
+    var aliases = panel.aliases || {};
+    var realNames = Object.keys(aliases).sort(function (a, b) { return b.length - a.length; });
+    var shortNames = {};
+    realNames.forEach(function (name) { shortNames[aliases[name]] = name; });
+    var state = { names: recall(panel.id + ':names', 'short'), folded: {}, selected: null, selectedAt: null };
+    var bar = el('div', 'tc-pn-chips', block);
+    var namesChip = null;
+    if (realNames.length) {
+      namesChip = el('button', 'tc-pn-chip', bar, '');
+      namesChip.type = 'button';
+      namesChip.setAttribute('data-tc-toggle', 'names');
+      namesChip.title = 'Joint names: the short names (' + realNames.map(function (n) { return aliases[n] + ' = ' + n; })
+        .join(', ') + ') or the real ones. A line As Written is always shown as it was typed.';
+      namesChip.onclick = function () {
+        state.names = state.names === 'short' ? 'real' : 'short';
+        store(panel.id + ':names', state.names);
+        render();
+      };
+    }
+    if (panel.preamble) {
+      var pre = el('pre', 'tc-py tc-pn-preamble', block);
+      pre.setAttribute('data-tc-tree-preamble', '');
+      python(pre, panel.preamble, shortNames);
+    }
+    var body = el('div', 'tc-pn-tree-body', block);
+    if (panel.description) el('p', 'tc-pn-note', block, panel.description);
+
+    function escapeRegex(text) { return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+    var wordPattern = realNames.length ? new RegExp('(^|[^\\w])(' + realNames.map(escapeRegex).join('|') + ')(?![\\w])', 'g') : null;
+    var stringPattern = realNames.length ? new RegExp('"(' + realNames.map(escapeRegex).join('|') + ')"', 'g') : null;
+    function short() { return state.names === 'short' && realNames.length; }
+    function words(text) {  // a joint named in prose or a cell
+      if (!short()) return text;
+      return String(text).replace(wordPattern, function (all, before, name) { return before + aliases[name]; });
+    }
+    function code(text) {   // a joint named in generated code: "elbow" -> J2 (the variable it was declared as)
+      if (!short()) return text;
+      return String(text).replace(stringPattern, function (all, name) { return aliases[name]; });
+    }
+    function groups(fields) {  // [key, value] pairs -> one group per "joint" (the rest, before any joint, first)
+      var out = [{ joint: '', fields: [] }];
+      (fields || []).forEach(function (pair) {
+        if (pair[0] === 'joint') out.push({ joint: pair[1], fields: [] });
+        else out[out.length - 1].fields.push(pair);
+      });
+      return out.filter(function (group) { return group.joint || group.fields.length; });
+    }
+    function badge(parent, row) {
+      if (!row.badge) return;
+      el('span', 'tc-pn-badge tc-pn-badge-' + row.badge.toLowerCase(), parent, row.badge);
+    }
+    function treeText(td, row, index, parentRow) {
+      var level = row.level;
+      td.classList.add('tree');
+      td.style.paddingLeft = (8 + level * 18) + 'px';
+      var twist = el('button', 'tc-pn-twist' + (parentRow ? '' : ' leaf'), td, parentRow ? (state.folded[index] ? '▸' : '▾') : '');
+      twist.type = 'button';
+      if (parentRow) {
+        twist.setAttribute('aria-label', 'fold or unfold the rows under this one');
+        twist.onclick = function (event) {
+          event.stopPropagation();
+          state.folded[index] = !state.folded[index];
+          twist.textContent = state.folded[index] ? '▸' : '▾';
+          show();
+        };
+      }
+      var text = el('span', 'tc-pn-treetext', td);
+      text.setAttribute('data-tc-tree-text', String(level));
+      return text;
+    }
+    function stepText(holder, row) { holder.classList.add('step'); holder.textContent = row.cells[0]; }
+    function writtenText(holder, row) {
+      holder.classList.add('tc-py', 'written');
+      python(holder, row.code || row.cells[0], shortNames);
+    }
+    function summary(row) {  // a primitive in a few words: each joint and what it does
+      var parts = groups(row.fields).map(function (group) {
+        var mode = group.fields.filter(function (pair) { return pair[0] === 'mode'; })[0];
+        var amount = group.fields.filter(function (pair) {
+          return ['position', 'distance', 'velocity', 'seconds', 'until'].indexOf(pair[0]) !== -1;
+        })[0];
+        return [group.joint ? words(group.joint) : '', mode ? mode[1] : '', amount ? words(amount[1]) : '']
+          .filter(Boolean).join(' ');
+      });
+      return parts.filter(Boolean).join(' · ');
+    }
+    var GRID = [
+      { key: 'joint', title: 'joint' },
+      { key: 'mode', title: 'mode' },
+      { key: 'target', title: 'target', fields: ['position', 'distance', 'velocity', 'trajectory', 'via'] },
+      { key: 'speed', title: 'speed', fields: ['speed'] },
+      { key: 'cap', title: 'effort cap', fields: ['max_effort'] },
+      { key: 'ff', title: 'feedforward', fields: ['feedforward_effort'] },
+      { key: 'rules', title: 'waits, rules', fields: null },
+    ];
+    function gridCells(tr, row) {
+      var list = groups(row.fields);
+      GRID.forEach(function (column) {
+        var td = el('td', 'grid grid-' + column.key + (column.key === 'joint' || column.key === 'mode' ? ' mono' : ''), tr);
+        td.setAttribute('data-tc-grid', column.key);
+        list.forEach(function (group) {
+          var line = el('div', 'tc-pn-grid-line', td);
+          if (column.key === 'joint') { line.textContent = group.joint ? words(group.joint) : ''; return; }
+          if (column.key === 'mode') {
+            var mode = group.fields.filter(function (pair) { return pair[0] === 'mode'; })[0];
+            line.textContent = mode ? mode[1] : '';
+            return;
+          }
+          var claimed = {};
+          GRID.forEach(function (other) { (other.fields || []).forEach(function (key) { claimed[key] = true; }); });
+          var mine = group.fields.filter(function (pair) {
+            if (pair[0] === 'mode') return false;
+            return column.fields ? column.fields.indexOf(pair[0]) !== -1 : !claimed[pair[0]];
+          });
+          mine.forEach(function (pair, index) {
+            if (index) line.appendChild(document.createTextNode(' · '));
+            if (column.key === 'target' || column.key === 'rules') el('span', 'tc-pn-key', line, pair[0] + ' ');
+            line.appendChild(document.createTextNode(words(pair[1])));
+          });
+        });
+      });
+    }
+    function chips(holder, row) {
+      groups(row.fields).forEach(function (group) {
+        var line = el('div', 'tc-pn-chip-line', holder);
+        if (group.joint) el('span', 'tc-pn-fchip joint', line, words(group.joint));
+        group.fields.forEach(function (pair) {
+          var chip = el('span', 'tc-pn-fchip', line);
+          el('span', 'tc-pn-key', chip, pair[0]);
+          chip.appendChild(document.createTextNode(' ' + words(pair[1])));
+        });
+      });
+    }
+
+    var entries = [], decos = [], detail = null;
+    function render() {
+      body.textContent = '';
+      entries = [];
+      decos = [];
+      detail = null;
+      var layout = treeLayout();
+      block.setAttribute('data-tc-tree-layout', layout);
+      if (namesChip) {
+        namesChip.textContent = 'Joint names: ' + (state.names === 'short'
+          ? 'short (' + realNames.slice().reverse().map(function (n) { return aliases[n]; }).sort().slice(0, 3).join(', ') + ' …)'
+          : 'real (' + realNames.slice(0, 2).join(', ') + ' …)');
+        namesChip.setAttribute('aria-pressed', state.names === 'short' ? 'true' : 'false');
+      }
+      var host = body;
+      if (layout === 'detail') {
+        host = el('div', 'tc-pn-split', body);
+        var left = el('div', 'tc-pn-split-tree', host);
+        detail = el('aside', 'tc-pn-detail', host);
+        detail.setAttribute('data-tc-tree-detail', '');
+        host = left;
+      }
+      var scroll = el('div', 'tc-pn-scroll', host);
+      var table = el('table', 'tc-pn-table tc-pn-times outline tc-pn-layout-' + layout, scroll);
+      // WHY fixed columns: in an auto table the tree's wrapped code let the browser hand the # column a quarter of the
+      // width; fixed widths for the narrow columns, the rest to the tree (and, in the grid, to the rules)
+      var widths = ['34px', '58px', layout === 'grid' ? '128px' : ''];
+      if (layout === 'grid') widths = widths.concat(['150px', '78px', '128px', '86px', '80px', '96px', '']);
+      else if (layout !== 'source' && layout !== 'detail') widths = widths.concat(panel.columns.slice(1).map(function () { return '150px'; }));
+      var cols = el('colgroup', '', table);
+      widths.forEach(function (width) { var col = el('col', '', cols); if (width) col.style.width = width; });
+      var titles = el('tr', '', el('thead', '', table));
+      el('th', 'number', titles, '#');
+      el('th', 'time', titles, 't [s]');
+      el('th', 'tree', titles, panel.columns[0]);
+      var gridSpan = GRID.length;
+      if (layout === 'grid') GRID.forEach(function (column) { el('th', 'grid grid-' + column.key, titles, column.title); });
+      else if (layout !== 'source' && layout !== 'detail') {
+        panel.columns.slice(1).forEach(function (column) { el('th', '', titles, column); });
+      }
+      var tbody = el('tbody', '', table);
+      var stepOwner = -1;
+      panel.rows.forEach(function (row, index) {
+        var next = panel.rows[index + 1];
+        var parentRow = !!next && next.level > row.level;
+        if (row.level === 0) stepOwner = index;
+        var tr = el('tr', 'level-' + row.level + (row.tone ? ' tone-' + row.tone : ''), tbody);
+        tr.setAttribute('data-tc-time-row', index);
+        tr.setAttribute('data-tc-level', row.level);
+        el('td', 'number mono', tr, row.number || '');
+        el('td', 'time', tr, row.t === null ? '—' : row.t.toFixed(row.t < 100 ? 3 : 2));
+        var td = el('td', '', tr);
+        var holder = treeText(td, row, index, parentRow);
+        if (row.level === 0) {
+          if (layout === 'source') {
+            holder.classList.add('tc-py');
+            python(holder, 'step(' + JSON.stringify(row.cells[0]) + ',', shortNames);
+          } else stepText(holder, row);
+        } else if (row.level === 1) {
+          writtenText(holder, row);
+          if (layout === 'source') (holder.lastChild || holder).appendChild(document.createTextNode(','));
+        } else if (layout === 'python') {
+          badge(holder, row);
+          python(el('span', 'tc-py call', holder), code(row.code || row.cells[0]), shortNames);
+        } else if (layout === 'grid') {
+          badge(holder, row);
+        } else if (layout === 'chips') {
+          badge(holder, row);
+          chips(el('div', 'tc-pn-chips-box', holder), row);
+        } else if (layout === 'detail') {
+          badge(holder, row);
+          el('span', 'tc-pn-summary', holder, summary(row) || row.cells[0]);
+        } else {  // source: the primitives as comments under their line
+          holder.classList.add('tc-py', 'comment');
+          var lines = String(code(row.code || row.cells[0])).split('\n');
+          python(holder, lines.map(function (line, i) {
+            return '# ' + (i ? '   ' : (row.number || '') + ' ') + (i ? '' : (row.badge || '') + ': ') + line;
+          }).join('\n'), shortNames);
+        }
+        if (layout === 'grid') {
+          if (row.level < 2) td.colSpan = 1 + gridSpan;
+          else gridCells(tr, row);
+        } else if (layout !== 'source' && layout !== 'detail') {
+          row.cells.slice(1).forEach(function (text) {
+            var cell = el('td', 'joints', tr, words(text));
+            cell.title = text;
+          });
+        }
+        tr.addEventListener('click', function () {
+          state.selected = index;
+          if (row.t !== null) goTo(page, row.t);
+          state.selectedAt = now(page);
+          paint();
+        });
+        entries.push({ row: row, tr: tr, state: '', index: index });
+        var end = !next || (next.level === 0);
+        if (layout === 'source' && end && stepOwner >= 0) {
+          var close = el('tr', 'deco level-0', tbody);
+          el('td', 'number', close, '');
+          el('td', 'time', close, '');
+          var closeTd = el('td', 'tree', close);
+          closeTd.style.paddingLeft = '8px';
+          var closeText = el('span', 'tc-pn-treetext tc-py', closeTd);
+          el('span', 'tc-pn-twist leaf', closeTd);
+          closeTd.insertBefore(closeTd.lastChild, closeText);
+          python(closeText, '),', shortNames);
+          decos.push({ tr: close, owner: stepOwner });
+        }
+      });
+      show();
+      paint();
+    }
+
+    function show() {
+      var closedBelow = null;
+      entries.forEach(function (entry) {
+        var level = entry.row.level;
+        if (closedBelow !== null && level <= closedBelow) closedBelow = null;
+        entry.tr.hidden = closedBelow !== null;
+        if (closedBelow === null && state.folded[entry.index]) closedBelow = level;
+      });
+      decos.forEach(function (deco) { deco.tr.hidden = entries[deco.owner].tr.hidden; });
+    }
+
+    function writeDetail(index) {
+      if (!detail) return;
+      detail.textContent = '';
+      detail.setAttribute('data-tc-tree-detail', String(index));
+      var row = index === null || index === undefined ? null : panel.rows[index];
+      if (!row) { el('p', 'tc-pn-note', detail, 'Nothing running at this time: click a row to read it here.'); return; }
+      detail.setAttribute('data-tc-tree-detail', String(index));
+      var head = el('div', 'tc-pn-detail-head', detail);
+      if (row.number) el('span', 'tc-pn-detail-number', head, row.number);
+      badge(head, row);
+      el('span', 'tc-pn-detail-time', head, row.t === null ? 'never reached' : 'at ' + row.t.toFixed(3) + ' s');
+      var level = ['Step', 'As Written', 'Primitive'][row.level] || '';
+      el('div', 'tc-pn-detail-level', detail, level);
+      if (row.level === 0) { el('p', 'tc-pn-detail-step', detail, row.cells[0]); }
+      var source = row.level === 1 ? (row.code || row.cells[0]) : row.level === 2 ? code(row.code || row.cells[0]) : '';
+      if (source) python(el('pre', 'tc-py tc-pn-detail-code', detail), source, shortNames);
+      var list = groups(row.fields);
+      if (list.length) {
+        var table = el('table', 'tc-pn-table tc-pn-kv', detail);
+        list.forEach(function (group) {
+          if (group.joint) {
+            var head = el('tr', 'kv-joint', table);
+            el('th', '', head, 'joint');
+            el('td', 'mono', head, words(group.joint) + (short() && aliases[group.joint] ? '  (' + group.joint + ')' : ''));
+          }
+          group.fields.forEach(function (pair) {
+            var tr = el('tr', '', table);
+            el('th', '', tr, pair[0]);
+            el('td', '', tr, words(pair[1]));
+          });
+        });
+      }
+      if (row.cells[1]) el('p', 'tc-pn-note', detail, 'Joint (servo): ' + words(row.cells[1]));
+    }
+
+    function paint() {
+      if (record.panel.hidden) return;
+      var time = now(page);
+      var current = {};
+      entries.forEach(function (entry) {
+        var row = entry.row;
+        if (row.t === null || row.t > time + 1e-9) return;
+        if (row.end !== null && row.end !== undefined && time > row.end + 1e-9) return;
+        current[row.level] = entry.index;
+      });
+      entries.forEach(function (entry) {
+        var stateNow = (entry.row.t === null || entry.row.t > time + 1e-9) ? 'later' : (current[entry.row.level] === entry.index ? 'now' : '');
+        if (stateNow === entry.state) return;
+        entry.state = stateNow;
+        entry.tr.classList.toggle('now', stateNow === 'now');
+        entry.tr.classList.toggle('later', stateNow === 'later');
+      });
+      if (detail) {
+        if (state.selected !== null && state.selectedAt !== null && Math.abs(time - state.selectedAt) > 1e-6) state.selected = null;
+        var deepest = current[2] !== undefined ? current[2] : current[1] !== undefined ? current[1] : current[0];
+        var shown = state.selected !== null ? state.selected : deepest;
+        if (detail.getAttribute('data-tc-tree-detail') !== String(shown) || !detail.firstChild) writeDetail(shown);
+        entries.forEach(function (entry) { entry.tr.classList.toggle('picked', entry.index === shown); });
+      }
+    }
+    if (page.transport) page.transport.onChange(paint);
+    record.paints.push(paint);
+    layoutTables.push({ render: render });
+    render();
   }
 
   /* ---------------- a playhead table whose columns pair up as sent / measured ----------------
@@ -562,6 +964,94 @@ var TrajComparePanels = (function () {
         el('th', 'row-title', tr, title);
         list.forEach(function (spec, index) { valueCell(tr, spec, row, index && list[index - 1].group !== spec.group); });
       });
+      steadyWidths(table, list);
+    }
+
+    /* WHY steady widths (Zach, 2026-11-28, round 5: "It's distracting having the table resize as the values change
+     * ... ideally the columns are more fixed width"): an auto-laid-out table re-balances its columns whenever a value
+     * gains a digit, so the whole table jumped while scrubbing or playing. Each column is as wide as the widest text
+     * it ever shows over the WHOLE run (every sample, every change, its heading), measured once in the cell's own
+     * font, and the table is laid out fixed at the sum: nothing the playhead does can move a column. Recomputed only
+     * when a switch redraws the table. */
+    function candidateTimes() {
+      var times = [transportStart()];
+      (panel.t || []).forEach(function (value) { times.push(value); });
+      panel.columns.forEach(function (column) {
+        column.cells.forEach(function (cell) {
+          if ('k' in cell) cell.k.forEach(function (change) { times.push(change[0]); });
+        });
+      });
+      return times;
+    }
+    function transportStart() { return page.transport ? page.transport.tMin : 0; }
+    var measureContext = null;
+    function textWidth(text, font) {
+      if (!measureContext) measureContext = document.createElement('canvas').getContext('2d');
+      measureContext.font = font;
+      return measureContext.measureText(text).width;
+    }
+    // WHY built by hand: with font-variant-numeric set, the computed `font` shorthand is "" (it cannot express it), and
+    // a canvas handed an invalid font keeps 10px sans-serif, which measured every column too narrow and clipped it
+    function cssFont(node) {
+      var css = getComputedStyle(node);
+      return [css.fontStyle, css.fontWeight, css.fontSize, css.fontFamily].join(' ');
+    }
+    function boxExtra(node) {
+      var css = getComputedStyle(node);
+      return parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) + parseFloat(css.borderLeftWidth) +
+        parseFloat(css.borderRightWidth);
+    }
+    function steadyWidths(table, list) {
+      var head = table.tHead.rows[table.tHead.rows.length - 1];
+      var bodyRows = [].slice.call(table.tBodies[0].rows);
+      if (!bodyRows.length) return;
+      var times = candidateTimes();
+      var widths = [];
+      // the row titles: constant text
+      var titleFont = cssFont(bodyRows[0].cells[0]);
+      widths.push(Math.max(textWidth(head.cells[0].textContent, cssFont(head.cells[0])),
+        Math.max.apply(null, bodyRows.map(function (tr) { return textWidth(tr.cells[0].textContent, titleFont); }))) +
+        boxExtra(bodyRows[0].cells[0]));
+      list.forEach(function (spec, index) {
+        var cell = bodyRows[0].cells[index + 1];
+        var font = cssFont(cell);
+        var widest = textWidth(head.cells[index + 1].textContent, cssFont(head.cells[index + 1]));
+        bodyRows.forEach(function (tr, row) {
+          var read = spec.read(row), seen = {};
+          widest = Math.max(widest, textWidth(numberText(null, spec.column), font));
+          times.forEach(function (time) {
+            var text = numberText(read(time).value, spec.column);
+            if (seen[text]) return;
+            seen[text] = true;
+            widest = Math.max(widest, textWidth(text, font));
+          });
+        });
+        widths.push(widest + boxExtra(cell));
+      });
+      // a group heading (Sent, Simulator) spans its columns: widen its last column if they are narrower than it
+      var groupRow = table.tHead.rows.length > 1 ? table.tHead.rows[0] : null;
+      if (groupRow) {
+        var column = 1;
+        [].slice.call(groupRow.cells, 1).forEach(function (cell) {
+          var span = cell.colSpan || 1;
+          var need = textWidth(cell.textContent, cssFont(cell)) + boxExtra(cell);
+          var have = widths.slice(column, column + span).reduce(function (sum, width) { return sum + width; }, 0);
+          if (need > have) widths[column + span - 1] += need - have;
+          column += span;
+        });
+      }
+      // +4 px: canvas text metrics round down where the layout rounds up, and a bold heading is a hair wider
+      widths = widths.map(function (width) { return Math.ceil(width) + 4; });
+      var group = document.createElement('colgroup');
+      widths.forEach(function (width) {
+        var col = document.createElement('col');
+        col.style.width = width + 'px';
+        group.appendChild(col);
+      });
+      table.insertBefore(group, table.firstChild);
+      table.classList.add('steady');
+      table.style.width = widths.reduce(function (sum, width) { return sum + width; }, 0) + 'px';
+      table.setAttribute('data-tc-steady-widths', widths.join(' '));
     }
 
     function paint() {
@@ -586,6 +1076,72 @@ var TrajComparePanels = (function () {
     render();
   }
 
+  /* ---------------- a tab of videos ----------------
+   *
+   * VideoTab (2026-11-28, Zach on the JointCommandSequence viewer: "Please add another tab for Videos — there you can
+   * put lots of different types of videos"): a grid of videos grouped by kind, each muted, looping, with controls.
+   * WHY they play only while on screen: a dozen looping videos decoding in a hidden tab cost the page's plots their
+   * frame rate. They are not tied to the playhead; the stage's Situation.video is the synced one. */
+  function videoTab(page, record, host, panel) {
+    var block = el('div', 'tc-pn-videos', host);
+    block.setAttribute('data-tc-video-tab', panel.id);
+    var videos = panel.videos || [];
+    if (!videos.length) {
+      var empty = el('p', 'tc-pn-video-empty', block, panel.empty);
+      empty.setAttribute('data-tc-video-empty', '');
+    }
+    var kinds = [];
+    videos.forEach(function (video) { if (kinds.indexOf(video.kind) === -1) kinds.push(video.kind); });
+    var players = [];
+    kinds.forEach(function (kind) {
+      if (kind) el('h4', 'tc-pn-subheading', block, kind);
+      var grid = el('div', 'tc-pn-video-grid', block);
+      videos.filter(function (video) { return video.kind === kind; }).forEach(function (video) {
+        var figure = el('figure', 'tc-pn-video', grid);
+        figure.setAttribute('data-tc-video', video.title);
+        var player = el('video', '', figure);
+        player.muted = true;
+        player.defaultMuted = true;
+        player.loop = true;
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = 'metadata';
+        player.setAttribute('muted', '');
+        player.setAttribute('loop', '');
+        player.setAttribute('playsinline', '');
+        if (video.poster) player.poster = video.poster;
+        player.src = video.src || (video.file ? 'file://' + video.file : '');
+        var caption = el('figcaption', '', figure);
+        el('strong', '', caption, video.title);
+        if (video.caption) el('span', '', caption, video.caption);
+        var link = el('a', 'tc-pn-video-open', caption, 'open the file');
+        link.href = player.src;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        players.push(player);
+      });
+    });
+    if ((panel.missing || []).length) {
+      var list = el('ul', 'tc-pn-video-missing', block);
+      list.setAttribute('data-tc-video-missing', '');
+      panel.missing.forEach(function (entry) {
+        var item = el('li', '', list);
+        el('strong', '', item, entry[0] + ': ');
+        item.appendChild(document.createTextNode(entry[1]));
+      });
+    }
+    function play(player, on) {
+      if (on && player.paused) { var started = player.play(); if (started && started.catch) started.catch(function () {}); }
+      if (!on && !player.paused) player.pause();
+    }
+    if (window.IntersectionObserver) {
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) { play(entry.target, entry.isIntersecting && !record.panel.hidden); });
+      }, { threshold: 0.25 });
+      players.forEach(function (player) { observer.observe(player); });
+    }
+  }
+
   function part(page, record, host, panel, grouped) {
     if (grouped && panel.heading) el('h4', 'tc-pn-subheading', host, panel.heading);
     if (panel.kind === 'band') {
@@ -595,6 +1151,7 @@ var TrajComparePanels = (function () {
       if (panel.columns.some(function (column) { return column.role; })) pairedTable(page, record, host, panel);
       else playheadTable(page, record, host, panel);
     } else if (panel.kind === 'times') timeTable(page, record, host, panel);
+    else if (panel.kind === 'videos') videoTab(page, record, host, panel);
     else el('p', 'tc-empty', host, 'This report was written by a newer traj_compare: no view for a "' + panel.kind + '" panel.');
   }
 
@@ -605,5 +1162,5 @@ var TrajComparePanels = (function () {
     else part(page, record, host, panel, false);
   }
 
-  return { band: band, tab: tab };
+  return { band: band, tab: tab, treeLayouts: TREE_LAYOUTS };
 })();

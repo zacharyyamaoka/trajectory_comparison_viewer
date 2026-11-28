@@ -268,7 +268,18 @@ recipe across the screen over the same recipe down it). And `PlayheadColumn(...,
 `role="measured"` tells a `PlayheadTable` which columns are the sent and the measured value of one quantity: the page then
 puts them beside each other with their error (sent − measured), under three remembered switches (`[data-tc-toggle]`:
 columns side by side or split by source, show measured, show error). One drawing, numbers side by side: Zach picked it
-from five on 2026-11-28, so the others and their drop-down went.
+from five on 2026-11-28, so the others and their drop-down went. Its columns keep their width over the whole run (each
+as wide as the widest text it ever shows, laid out fixed), so nothing moves while the playhead does.
+
+Round 5 (2026-11-28). `VideoTab([Video(Path("replay.mp4"), "Sim replay", kind="Simulation replay", caption=...),
+Video("../media/hero.mp4", "Hero", kind="Playback")], missing={"Camera": "simulated only"})` is a tab of videos grouped by
+kind (`[data-tc-video-tab]`), each muted, looping, with controls, playing only while on screen; a local `Path` is copied
+into `videos/` beside the report, a string is used as given; `missing` says which kinds have no footage and why, and a
+tab with none says `empty`. `TimeTable(..., layouts=True)` draws an outline whose `TimeRow`s carry `number`, `badge`,
+`code` (Python, highlighted) and `fields` (`[key, value]` pairs) in five layouts picked in a remembered bottom-right
+drop-down (`[data-tc-tree-layout-pick]`: Python outline, field columns, chips, outline + detail panel, annotated
+source; temporary, until one is picked); `aliases={"elbow": "J2"}` adds a switch between short and real joint names,
+and `preamble` is code drawn above the tree.
 
 All three follow the page's one transport (the time lane, a hovered plot, Space). `report.html#tab=panel-now&t=1.25`
 opens a panel tab at an instant (`#t=` works on any report). Text is shown as given: a long cell wraps, it is never

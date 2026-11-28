@@ -27,7 +27,7 @@ def _table() -> PlayheadTable:
     sent = np.stack([np.where(T < 1.0, 0.0, -123.456 * T), np.where(T < 3.0, 5.0 * T, np.nan)], axis=1)
     measured = sent * 0.9 + np.where(T > 2.0, 1000.0, 0.0)[:, None]
     gains = [Changes([(0.0, "board", "muted"), (2.0, "kp 1200 · kd 35.5")]), Changes([(0.0, "kp 5 · kd 1")])]
-    return PlayheadTable("Sent to servos", ["shoulder", "elbow"], [
+    return PlayheadTable("Sent to servos", ["shoulder_pan_joint", "elbow"], [
         PlayheadColumn("Servo", ["#1", "#2"]),
         PlayheadColumn("position", [sent[:, 0], sent[:, 1]], group="Sent", unit="°", signed=True, quantity="position",
                        role="sent"),
@@ -35,6 +35,7 @@ def _table() -> PlayheadTable:
         PlayheadColumn("gains", gains, group="Sent"),
         PlayheadColumn("q", [measured[:, 0], measured[:, 1]], group="Measured", unit="°", signed=True,
                        quantity="position", role="measured"),
+        PlayheadColumn("q true", [measured[:, 0], measured[:, 1]], group="Simulator", unit="°", signed=True),
     ], t=T, id="sent")  # fmt: skip
 
 
@@ -67,6 +68,14 @@ const { chromium } = require(process.argv[2]);
     for (const entry of seen) {
       assert.deepEqual(entry.columns, first.columns, `column widths moved at t = ${entry.t}`);
       assert.equal(entry.table, first.table, `table width moved at t = ${entry.t}`);
+    }
+    // and nothing is cut: every cell and heading fits its column at every time
+    for (const t of [0, 1.1, 2.6, 4.0]) {
+      await go(t);
+      const clipped = await page.evaluate(() => [...document.querySelectorAll('[data-tc-playhead-table="sent"] th, ' +
+        '[data-tc-playhead-table="sent"] td')].filter(cell => cell.scrollWidth > cell.clientWidth + 0.5)
+        .map(cell => cell.innerText));
+      assert.deepEqual(clipped, [], `cut at t = ${t}`);
     }
     // numbers are right-aligned in tabular figures
     const style = await page.evaluate(() => {

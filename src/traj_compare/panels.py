@@ -43,6 +43,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -263,7 +264,12 @@ class TimeRow:
     it of a lower level. ``kind`` is its filter chip; ``tone`` marks it (``TONES``).
 
     ``t=math.inf`` is a row that never happened (a step the run did not reach): its time reads "—", it is always
-    drawn as still to come, and a click on it goes nowhere."""
+    drawn as still to come, and a click on it goes nowhere.
+
+    A row of an outline can also say what it is in parts, which a ``TimeTable(layouts=True)`` lays out five ways
+    (round 5): ``number`` (``"#4"``, its own column), ``badge`` (what sort of row: ``"Command"``), ``code`` (Python
+    source, drawn highlighted; lines split on newlines) and ``fields`` (``[key, value]`` pairs; a ``"joint"`` key starts
+    the next group, one per joint). ``cells[0]`` stays the row's text for a layout that writes it out in words."""
 
     t: float
     cells: Sequence[str]
@@ -271,6 +277,10 @@ class TimeRow:
     level: int = 0
     kind: str = ""
     tone: str = ""
+    number: str = ""
+    badge: str = ""
+    code: str = ""
+    fields: Sequence[Sequence[str]] = ()
 
     def __post_init__(self) -> None:
         if not (isinstance(self.t, float) and self.t == math.inf):
@@ -278,6 +288,12 @@ class TimeRow:
         if self.end is not None:
             object.__setattr__(self, "end", _time(self.end, "a time row's end"))
         object.__setattr__(self, "cells", [str(cell) for cell in self.cells])
+        fields = []
+        for pair in self.fields:
+            if isinstance(pair, (str, bytes)) or len(pair) != 2:
+                raise ValueError(f"a time row's field is [key, value], got {pair!r}")
+            fields.append([str(pair[0]), str(pair[1])])
+        object.__setattr__(self, "fields", fields)
         if self.level < 0:
             raise ValueError(f"a time row's level is 0 or more, got {self.level}")
         _tone(self.tone, "a time row")
@@ -290,7 +306,15 @@ class TimeTable:
     ``kinds`` maps a row's ``kind`` to its chip's label, in chip order (a kind left out gets no chip and is always
     shown). ``mono`` names the columns drawn in a monospace face. ``open_level``: rows deeper than this start folded
     (0 shows only the top rows; the default shows everything). ``title`` is the tab's title, ``heading`` the line
-    inside it."""
+    inside it.
+
+    ``layouts=True`` (round 5, 2026-11-28, temporary): an outline whose rows carry ``number`` / ``badge`` / ``code`` /
+    ``fields`` is drawn by one of five layouts, picked in a bottom-right drop-down the page remembers
+    (``[data-tc-tree-layout-pick]``); layout 1 is the default. WHY five: Zach asked for "5 different ways to layout the
+    same information" of the recipe tree before picking one. ``aliases`` (``{"elbow": "J2"}``) adds a switch between
+    the short names and the real ones wherever a layout names a joint (never inside ``code`` a row was written as:
+    ``preamble`` and the level-1 rows are shown as written). ``preamble`` is code drawn above the tree (the lines that
+    declare the joints)."""
 
     title: str
     columns: Sequence[str]
@@ -301,6 +325,9 @@ class TimeTable:
     mono: Sequence[str] = ()
     open_level: int = 99
     id: str = ""
+    layouts: bool = False
+    aliases: Mapping[str, str] = field(default_factory=dict)
+    preamble: str = ""
 
     def __post_init__(self) -> None:
         self.columns = [str(column) for column in self.columns]
@@ -322,9 +349,13 @@ class TimeTable:
                 "description": str(self.description), "columns": list(self.columns),
                 "kinds": [[str(key), str(label)] for key, label in self.kinds.items()],
                 "mono": [self.columns.index(name) for name in self.mono], "open_level": int(self.open_level),
+                "layouts": bool(self.layouts), "aliases": {str(k): str(v) for k, v in self.aliases.items()},
+                "preamble": str(self.preamble),
                 "rows": [{"t": None if row.t == math.inf else row.t, "end": row.end, "cells": list(row.cells),
-                          "level": int(row.level),
-                          "kind": str(row.kind), "tone": row.tone} for row in self.rows]}
+                          "level": int(row.level), "kind": str(row.kind), "tone": row.tone,
+                          **({"number": row.number, "badge": row.badge, "code": row.code, "fields": row.fields}
+                             if (row.number or row.badge or row.code or row.fields) else {})}
+                         for row in self.rows]}
 
 
 @dataclass
@@ -362,7 +393,75 @@ class PanelTab:
                 "parts": parts}
 
 
-Panel = StepTrack | PlayheadTable | TimeTable | PanelTab
+# ── a tab of videos ────────────────────────────────────────────────────────────────────────────────────────────
+
+
+VIDEO_TYPES = (".mp4", ".webm", ".mov", ".m4v", ".ogv")
+
+
+@dataclass(frozen=True)
+class Video:
+    """One video of a ``VideoTab``: ``src`` is a URL relative to the report (``"../media/replay.mp4"``) used as given,
+    or a ``Path`` to a local file, which ``write_comparison_report`` copies into ``videos/`` beside the report.
+
+    ``title`` names it; ``kind`` is what sort of footage it is (``"Camera"``, ``"Simulation replay"``, ``"Rerun"``,
+    ``"Playback"``): the tab groups by kind, in the order kinds first appear. ``caption`` says what it shows and how it
+    was made (truthful: say it is a render, a screen capture, a real camera). ``poster`` is an image shown before it
+    plays."""
+
+    src: str | Path
+    title: str
+    kind: str = ""
+    caption: str = ""
+    poster: str = ""
+
+    def __post_init__(self) -> None:
+        if not str(self.src):
+            raise ValueError(f"video {self.title!r} has no src")
+        if isinstance(self.src, Path):
+            if not self.src.is_file():
+                raise ValueError(f"video {self.title!r}: {self.src} is not a file")
+            if self.src.suffix.lower() not in VIDEO_TYPES:
+                raise ValueError(f"video {self.title!r}: {self.src.suffix} is not a video a browser plays ({VIDEO_TYPES})")
+
+    def to_payload(self) -> dict[str, Any]:
+        local = isinstance(self.src, Path)
+        return {"src": "" if local else str(self.src), "file": str(self.src.resolve()) if local else "",
+                "title": str(self.title), "kind": str(self.kind), "caption": str(self.caption), "poster": str(self.poster)}
+
+
+@dataclass
+class VideoTab:
+    """A tab of videos: a grid of ``Video``s grouped by kind, each muted, looping, with controls, playing only while it
+    is on screen. They are not tied to the playhead (that is ``Situation.video`` on the stage): a camera recording, a
+    simulation replay rendered to video, a screen recording of another viewer, a recording of the page itself.
+
+    ``missing`` (``{kind: why}``) lists the kinds there is no footage of, with the reason (``{"Camera": "this run
+    was simulated; no camera saw it"}``), so an absent kind reads as absent, not forgotten. With no video at all the
+    tab says ``empty``."""
+
+    videos: Sequence[Video] = ()
+    title: str = "Videos"
+    heading: str = ""
+    missing: Mapping[str, str] = field(default_factory=dict)
+    empty: str = "No videos of this run yet."
+    id: str = "videos"
+
+    def __post_init__(self) -> None:
+        self.videos = list(self.videos)
+        for video in self.videos:
+            if not isinstance(video, Video):
+                raise TypeError(f"video tab {self.title!r}: {type(video).__name__} is not a Video")
+        self.id = self.id or _slug(self.title)
+
+    def to_payload(self) -> dict[str, Any]:
+        return {"kind": "videos", "id": self.id, "title": str(self.title),
+                "heading": str(self.heading or "Videos of this run: each plays muted and on a loop, on its own clock"),
+                "videos": [video.to_payload() for video in self.videos], "empty": str(self.empty),
+                "missing": [[str(kind), str(why)] for kind, why in self.missing.items()]}
+
+
+Panel = StepTrack | PlayheadTable | TimeTable | PanelTab | VideoTab
 
 
 def panels_payload(panels: Sequence[Any]) -> dict[str, Any] | None:
@@ -377,10 +476,10 @@ def panels_payload(panels: Sequence[Any]) -> dict[str, Any] | None:
     for panel in panels:
         if isinstance(panel, StepTrack):
             tracks.append(panel.to_payload())
-        elif isinstance(panel, (PlayheadTable, TimeTable, PanelTab)):
+        elif isinstance(panel, (PlayheadTable, TimeTable, PanelTab, VideoTab)):
             tabs.append(panel.to_payload())
         else:
-            raise TypeError(f"a panel is a StepTrack, a PlayheadTable, a TimeTable or a PanelTab, "
+            raise TypeError(f"a panel is a StepTrack, a PlayheadTable, a TimeTable, a PanelTab or a VideoTab, "
                             f"got {type(panel).__name__}")
     ids = [tab["id"] for tab in tabs]
     if len(ids) != len(set(ids)):

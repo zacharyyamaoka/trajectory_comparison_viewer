@@ -1452,6 +1452,108 @@ code.tc-pn-read-label { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, m
 .tc-pn-subheading:first-of-type { margin-top: 2px; }
 .tc-pn-paired .tc-pn-chips { margin-bottom: 8px; }
 .tc-pn-paired .tc-pn-clock { margin: 0 6px 0 0; }
+/* WHY fixed (round 5, 2026-11-28: "It's distracting having the table resize as the values change"): panels.js sets
+   each column to the widest text it shows over the whole run; one line per cell, so no row grows either. The clock
+   keeps its width too, or the switches beside it slid as "(hovered)" came and went. */
+.tc-pn-table.steady { table-layout: fixed; width: auto; }
+.tc-pn-table.steady td, .tc-pn-table.steady tbody th { white-space: nowrap; overflow: hidden; min-width: 0; }
+.tc-pn-table.steady .tc-pn-groups th { white-space: normal; }
+.tc-pn-paired .tc-pn-clock { display: inline-block; min-width: 23ch; }
 .tc-pn-table td.kind-measured { color: var(--pn-muted); }
 .tc-pn-table td.kind-error { color: var(--pn-accent); }
 .tc-pn-table td.kind-sent { font-weight: 600; }
+
+/* VideoTab (2026-11-28, round 5 of the JointCommandSequence viewer): a grid of muted looping videos, grouped by kind */
+.tc-pn-videos { --pn-paper: #fcfcfb; --pn-line: #dddcd6; --pn-ink: #0b0b0b; --pn-muted: #6b6a66; color: var(--pn-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tc-pn-videos { --pn-paper: #262625; --pn-line: #383834; --pn-ink: #f1f0ec; --pn-muted: #a8a7a2; } }
+:root[data-theme="dark"] .tc-pn-videos { --pn-paper: #262625; --pn-line: #383834; --pn-ink: #f1f0ec; --pn-muted: #a8a7a2; }
+.tc-pn-video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0 0 12px; }
+.tc-pn-video { margin: 0; background: var(--pn-paper); border: 1px solid var(--pn-line); border-radius: 8px; overflow: hidden; }
+.tc-pn-video video { display: block; width: 100%; height: auto; background: #111; aspect-ratio: 16 / 10; object-fit: contain; }
+.tc-pn-video figcaption { padding: 6px 10px 8px; font-size: 12.5px; line-height: 1.4; display: grid; gap: 2px; }
+.tc-pn-video figcaption span { color: var(--pn-muted); }
+.tc-pn-video-open { font-size: 11.5px; justify-self: start; }
+.tc-pn-video-empty { padding: 18px; border: 1px dashed var(--pn-line); border-radius: 8px; color: var(--pn-muted);
+  background: var(--pn-paper); margin: 0 0 12px; }
+.tc-pn-video-missing { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--pn-muted); }
+.tc-pn-video-missing strong { color: var(--pn-ink); font-weight: 600; }
+
+/* TimeTable(layouts=True), round 5 (2026-11-28): the recipe tree in five layouts; Python highlighted in every one */
+.tc-pn-tree { --py-str: #1f7a3c; --py-num: #a3461b; --py-kw: #8e3fb8; --py-fn: #1f5fb8; --py-var: #a4372a;
+  --py-com: #7c7b76; --py-op: #7c7b76; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tc-pn-tree { --py-str: #7fd69b; --py-num: #f3a46b; --py-kw: #d7a6f5; --py-fn: #8ab8f5;
+    --py-var: #ff9a8a; --py-com: #9a9994; --py-op: #9a9994; } }
+:root[data-theme="dark"] .tc-pn-tree { --py-str: #7fd69b; --py-num: #f3a46b; --py-kw: #d7a6f5; --py-fn: #8ab8f5;
+  --py-var: #ff9a8a; --py-com: #9a9994; --py-op: #9a9994; }
+.tc-py { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
+.tc-py-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-py .tc-py-line + .tc-py-line { margin-top: 1px; }
+.tc-py-str { color: var(--py-str); } .tc-py-num { color: var(--py-num); } .tc-py-kw { color: var(--py-kw); }
+.tc-py-fn { color: var(--py-fn); } .tc-py-var { color: var(--py-var); font-weight: 600; }
+.tc-py-com { color: var(--py-com); font-style: italic; } .tc-py-op { color: var(--py-op); } .tc-py-name { color: inherit; }
+.tc-pn-preamble { margin: 0 0 8px; padding: 6px 10px; background: var(--pn-head); border: 1px solid var(--pn-soft);
+  border-radius: 6px; }
+/* WHY px and not 1%: two 1% columns in an auto table let the browser hand the # column a quarter of the width */
+.tc-pn-tree .tc-pn-times { table-layout: fixed; }
+.tc-pn-tree .tc-pn-times th.time, .tc-pn-tree .tc-pn-times td.time { width: auto; }
+.tc-pn-tree .tc-pn-times td.number, .tc-pn-tree .tc-pn-times th.number { white-space: nowrap; text-align: right;
+  color: var(--pn-muted); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11.5px; }
+.tc-pn-tree .tc-pn-times tbody tr.level-1 td, .tc-pn-tree .tc-pn-times tbody tr.level-2 td { font-weight: 400; }
+.tc-pn-tree .tc-pn-treetext.step { font-weight: 600; }
+.tc-pn-tree .tc-pn-treetext.written { font-size: 12.5px; }
+.tc-pn-tree td.joints { white-space: nowrap; color: var(--pn-muted); font-size: 12px; }
+.tc-pn-badge { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 9px; font-size: 10.5px; font-weight: 600;
+  line-height: 17px; vertical-align: 1px; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-style: normal;
+  background: var(--pn-k0); border: 1px solid var(--pn-k0-line); color: var(--pn-ink); }
+.tc-pn-badge-condition { background: var(--pn-k1); border-color: var(--pn-k1-line); }
+.tc-pn-badge-delay { background: var(--pn-k2); border-color: var(--pn-k2-line); }
+.tc-pn-tree .tc-py.call { display: inline; }
+.tc-pn-layout-python .tc-py.call .tc-py-line { display: inline; }
+.tc-pn-layout-python .tc-py.call .tc-py-line + .tc-py-line::before { content: "\A"; white-space: pre; }
+.tc-pn-tree td.grid { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tc-pn-tree td.grid.grid-rules { white-space: normal; }
+/* WHY wrap and never cut: a value is shown whole (truthful rendering); a narrow column wraps it */
+.tc-pn-tree td.grid { white-space: normal; overflow-wrap: anywhere; }
+.tc-pn-tree td.joints { overflow-wrap: anywhere; white-space: normal; }
+.tc-pn-tree th.grid { white-space: nowrap; }
+.tc-pn-grid-line + .tc-pn-grid-line { margin-top: 2px; padding-top: 2px; border-top: 1px dotted var(--pn-soft); }
+.tc-pn-key { color: var(--pn-muted); font-size: 11px; }
+.tc-pn-chips-box { margin-top: 3px; display: grid; gap: 3px; }
+.tc-pn-chip-line { display: flex; flex-wrap: wrap; gap: 3px 4px; }
+.tc-pn-fchip { display: inline-block; padding: 0 6px; border: 1px solid var(--pn-line); border-radius: 9px; font-size: 11.5px;
+  line-height: 18px; background: var(--pn-paper); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tc-pn-fchip.joint { font-weight: 600; border-color: var(--pn-accent); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.tc-pn-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr); gap: 10px; align-items: start; }
+.tc-pn-detail { position: sticky; top: 8px; border: 1px solid var(--pn-line); border-radius: 8px; background: var(--pn-paper);
+  padding: 8px 10px; font-size: 12.5px; }
+.tc-pn-detail-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tc-pn-detail-number { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-weight: 600; }
+.tc-pn-detail-time { color: var(--pn-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.tc-pn-detail-level { color: var(--pn-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+.tc-pn-detail-step { font-weight: 600; margin: 2px 0 0; }
+.tc-pn-detail-code { margin: 6px 0; padding: 6px 8px; background: var(--pn-head); border-radius: 6px; white-space: pre-wrap; }
+.tc-pn-kv { margin-top: 4px; }
+.tc-pn-kv th { width: 1%; white-space: nowrap; color: var(--pn-muted); font-weight: 600; font-size: 11.5px; }
+.tc-pn-kv tr.kv-joint th, .tc-pn-kv tr.kv-joint td { background: var(--pn-head); font-weight: 600; }
+.tc-pn-summary { font-variant-numeric: tabular-nums; }
+.tc-pn-tree tr.picked td { box-shadow: inset 0 0 0 1px var(--pn-accent); }
+.tc-pn-layout-source { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.tc-pn-layout-source tbody td { border-left: 0; border-right: 0; border-top: 0; border-bottom: 0; padding-top: 2px; padding-bottom: 2px; }
+.tc-pn-layout-source td.number, .tc-pn-layout-source td.time { border-right: 1px solid var(--pn-soft) !important; }
+.tc-pn-layout-source .tc-py.comment { color: var(--py-com); }
+.tc-pn-layout-source .tc-py.comment .tc-py-com { font-style: normal; }
+.tc-pn-layout-source tr.deco td { cursor: default; }
+@media (max-width: 900px) { .tc-pn-split { grid-template-columns: minmax(0, 1fr); } .tc-pn-detail { position: static; } }
+.tc-variant-pick { position: fixed; right: 12px; bottom: 48px; z-index: 61; display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border: 1px solid #dddcd6; border-radius: 8px; background: #fcfcfb; color: #6b6a66; font-size: 12px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
+.tc-variant-pick select { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid #cfcec8; border-radius: 5px;
+  background: #fcfcfb; color: #0b0b0b; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tc-variant-pick { border-color: #383834; background-color: #262625; color: #a8a7a4; box-shadow: 0 1px 6px rgba(248, 248, 248, 0.14); }
+  :root:not([data-theme="light"]) .tc-variant-pick select { border-color: #42413e; background-color: #262625; color: #dad9d7; } }
+:root[data-theme="dark"] .tc-variant-pick { border-color: #383834; background-color: #262625; color: #a8a7a4; box-shadow: 0 1px 6px rgba(248, 248, 248, 0.14); }
+:root[data-theme="dark"] .tc-variant-pick select { border-color: #42413e; background-color: #262625; color: #dad9d7; }
+.tc-pn-layout-grid thead th.tree { white-space: normal; }
