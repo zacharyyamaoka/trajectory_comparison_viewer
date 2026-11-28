@@ -409,39 +409,10 @@ var TrajComparePanels = (function () {
    *
    * PlayheadColumn(quantity=, role=): the table knows which column is the sent and which the measured value of one
    * quantity, so it can put them beside each other and take their difference. Three switches (Zach, 2026-11-28:
-   * "Columns split or side by side / Show measured / Show Error. Those toggles should be enough") and five ways to draw
-   * it, picked from the bottom-right drop-down `[data-tc-variant-pick]` (remembered; his standard for variants he has
-   * not picked between yet). Variant 1 with the switches as they start is the recommendation. */
+   * "Columns split or side by side / Show measured / Show Error. Those toggles should be enough"). One drawing: numbers
+   * side by side, one row per joint. WHY one: round 3 offered five behind a drop-down; Zach picked "Numbers side by
+   * side" (2026-11-28), so the other four and the drop-down went (git history keeps them). */
 
-  var VARIANTS = [
-    { id: 'table', name: 'Numbers side by side' },
-    { id: 'stacked', name: 'Stacked cells' },
-    { id: 'bars', name: 'Bars' },
-    { id: 'cards', name: 'A card per row' },
-    { id: 'across', name: 'Rows across' },
-  ];
-  var pairedTables = [];
-  var variant = recall('variant', 'table');
-  if (!VARIANTS.some(function (entry) { return entry.id === variant; })) variant = 'table';
-
-  function ensureVariantPicker() {
-    if (document.querySelector('[data-tc-variant-pick]')) return;
-    var box = el('label', 'tc-variant-pick', document.body);
-    box.setAttribute('data-tc-variant-pick', '');
-    box.title = 'The sent / measured table: five proposals to compare (temporary)';
-    box.appendChild(document.createTextNode('Sent table'));
-    var select = el('select', '', box);
-    VARIANTS.forEach(function (entry, index) {
-      var option = el('option', '', select, (index + 1) + ' · ' + entry.name);
-      option.value = entry.id;
-    });
-    select.value = variant;
-    select.addEventListener('change', function () {
-      variant = select.value;
-      store('variant', variant);
-      pairedTables.forEach(function (table) { table.render(); });
-    });
-  }
 
   function cellReader(cell, panel) {
     if ('c' in cell) {
@@ -459,19 +430,7 @@ var TrajComparePanels = (function () {
       return index < 0 ? { value: null, tone: '' } : { value: cell.k[index][1], tone: cell.k[index][2] };
     };
   }
-  // the smallest and largest number a cell ever holds (the bars' scale)
-  function cellRange(cell, range) {
-    var values = 'c' in cell ? [cell.c] : 's' in cell ? cell.s : cell.k.map(function (change) { return change[1]; });
-    values.forEach(function (value) {
-      if (typeof value !== 'number') return;
-      if (value < range[0]) range[0] = value;
-      if (value > range[1]) range[1] = value;
-    });
-    return range;
-  }
-
   function pairedTable(page, record, host, panel) {
-    ensureVariantPicker();
     var block = el('div', 'tc-pn-table-wrap tc-pn-paired', host);
     block.setAttribute('data-tc-playhead-table', panel.id);
     var state = {
@@ -524,7 +483,7 @@ var TrajComparePanels = (function () {
     function errorFormat(quantity) { return { decimals: quantity.sent.decimals, signed: true }; }
     function unitText(column) { return column.unit ? ' [' + column.unit + ']' : ''; }
 
-    // One spec per value the table can show, in reading order: the columns of variant 1, the rows of variant 5.
+    // One spec per value the table can show, in reading order: its columns.
     function specs() {
       var list = [];
       function plain(column) {
@@ -590,7 +549,7 @@ var TrajComparePanels = (function () {
       return td;
     }
 
-    // 1 · the table: one row per joint, the specs as columns
+    // the table: one row per joint, the specs as columns
     function drawTable() {
       var list = specs();
       var scroll = el('div', 'tc-pn-scroll', body);
@@ -605,131 +564,6 @@ var TrajComparePanels = (function () {
       });
     }
 
-    // 5 · rows across: one column per joint, the specs as rows
-    function drawAcross() {
-      var list = specs();
-      var scroll = el('div', 'tc-pn-scroll', body);
-      var table = el('table', 'tc-pn-table tc-pn-playhead tc-pn-across', scroll);
-      var titles = el('tr', '', el('thead', '', table));
-      el('th', 'row-title', titles, '');
-      panel.rows.forEach(function (title) { el('th', 'num', titles, title); });
-      var tbody = el('tbody', '', table);
-      list.forEach(function (spec, index) {
-        var tr = el('tr', (index && list[index - 1].group !== spec.group) ? 'block-start' : '', tbody);
-        var th = el('th', 'row-title', tr, (spec.group && spec.group !== spec.title ? spec.group + ' · ' : '') + spec.title);
-        if (spec.unit) el('span', 'unit', th, ' [' + spec.unit + ']');
-        panel.rows.forEach(function (title, row) { valueCell(tr, spec, row, false).setAttribute('data-tc-row', title); });
-      });
-    }
-
-    // 2 / 3 · one column per quantity; the cell holds sent over measured (stacked) or both on one scale (bars)
-    function drawQuantityCells(bars) {
-      var scroll = el('div', 'tc-pn-scroll', body);
-      var table = el('table', 'tc-pn-table tc-pn-playhead tc-pn-' + (bars ? 'bars' : 'stacked'), scroll);
-      var titles = el('tr', '', el('thead', '', table));
-      el('th', 'row-title', titles, panel.row_title);
-      var shown = panel.columns.filter(function (column) { return column.role !== 'measured'; });
-      shown.forEach(function (column) {
-        var th = el('th', '', titles, column.role ? column.quantity : column.title);
-        if (column.unit) el('span', 'unit', th, ' [' + column.unit + ']');
-        if (column.role) el('span', 'unit', th, state.measured && quantities[column.quantity].measured ? ' · sent over measured' : ' · sent');
-      });
-      var tbody = el('tbody', '', table);
-      panel.rows.forEach(function (title, row) {
-        var tr = el('tr', '', tbody);
-        tr.setAttribute('data-tc-row', title);
-        el('th', 'row-title', tr, title);
-        shown.forEach(function (column) {
-          if (!column.role) {
-            valueCell(tr, { key: column.title, kind: 'plain', column: column, read: function (r) { return cellReader(column.cells[r], panel); } }, row, false);
-            return;
-          }
-          var quantity = quantities[column.quantity];
-          var td = el('td', 'pair', tr);
-          td.setAttribute('data-tc-cell', quantity.name);
-          var sentRead = cellReader(quantity.sent.cells[row], panel);
-          var measuredRead = quantity.measured ? cellReader(quantity.measured.cells[row], panel) : null;
-          var showMeasured = state.measured && measuredRead, showError = state.error && measuredRead;
-          if (bars) {
-            var range = cellRange(quantity.sent.cells[row], [Infinity, -Infinity]);
-            if (measuredRead) cellRange(quantity.measured.cells[row], range);
-            if (!isFinite(range[0])) range = [0, 1];
-            if (range[1] - range[0] < 1e-9) range = [range[0] - 1, range[1] + 1];
-            var track = el('div', 'tc-pn-bar', td);
-            track.title = 'scale: ' + numberText(range[0], quantity.sent) + ' … ' + numberText(range[1], quantity.sent) +
-              (quantity.sent.unit ? ' ' + quantity.sent.unit : '') + ' (this row\'s range over the run)';
-            var sentMark = el('span', 'tc-pn-mark sent', track);
-            var measuredMark = showMeasured ? el('span', 'tc-pn-mark measured', track) : null;
-            live.push(function (time) {
-              var a = sentRead(time).value, b = measuredRead ? measuredRead(time).value : null;
-              sentMark.hidden = typeof a !== 'number';
-              if (typeof a === 'number') sentMark.style.left = ((a - range[0]) / (range[1] - range[0]) * 100) + '%';
-              if (measuredMark) {
-                measuredMark.hidden = typeof b !== 'number';
-                if (typeof b === 'number') measuredMark.style.left = ((b - range[0]) / (range[1] - range[0]) * 100) + '%';
-              }
-            });
-          }
-          var numbers = el('div', 'tc-pn-pair' + (bars ? ' inline' : ''), td);
-          var sentNode = el('span', 'sent', numbers);
-          sentNode.setAttribute('data-tc-part', 'sent');
-          valueNode(sentNode, sentRead, quantity.sent);
-          if (showMeasured) {
-            var measuredNode = el('span', 'measured', numbers);
-            measuredNode.setAttribute('data-tc-part', 'measured');
-            valueNode(measuredNode, measuredRead, quantity.measured);
-          }
-          if (showError) {
-            var errorNode = el('span', 'error', numbers);
-            errorNode.setAttribute('data-tc-part', 'error');
-            el('span', 'delta', errorNode, 'Δ ');
-            valueNode(el('span', '', errorNode), errorOf(quantity, row), errorFormat(quantity));
-          }
-        });
-      });
-    }
-
-    // 4 · a card per joint: its quantities down, sent / measured / error across
-    function drawCards() {
-      var grid = el('div', 'tc-pn-cards', body);
-      var paired = panel.columns.filter(function (column) { return column.role === 'sent'; });
-      var others = panel.columns.filter(function (column) { return !column.role; });
-      panel.rows.forEach(function (title, row) {
-        var card = el('section', 'tc-pn-card', grid);
-        card.setAttribute('data-tc-row', title);
-        var head = el('header', '', card);
-        el('strong', '', head, title);
-        others.forEach(function (column) {
-          var chip = el('span', 'tc-pn-fact', head);
-          el('span', 'label', chip, column.title + ' ');
-          var node = el('span', column.mono ? 'mono' : '', chip);
-          node.setAttribute('data-tc-cell', column.title);
-          valueNode(node, cellReader(column.cells[row], panel), column);
-        });
-        var table = el('table', 'tc-pn-table tc-pn-playhead', card);
-        var titles = el('tr', '', el('thead', '', table));
-        el('th', 'row-title', titles, '');
-        el('th', 'num', titles, 'sent');
-        if (state.measured) el('th', 'num', titles, 'measured');
-        if (state.error) el('th', 'num', titles, 'Δ');
-        var tbody = el('tbody', '', table);
-        paired.forEach(function (column) {
-          var quantity = quantities[column.quantity];
-          var tr = el('tr', '', tbody);
-          var th = el('th', 'row-title', tr, quantity.name);
-          if (column.unit) el('span', 'unit', th, ' [' + column.unit + ']');
-          function cell(kind, read, format) {
-            var td = el('td', 'num kind-' + kind, tr);
-            td.setAttribute('data-tc-cell', quantity.name + ':' + kind);
-            if (read) valueNode(td, read, format); else td.textContent = '';
-          }
-          cell('sent', cellReader(quantity.sent.cells[row], panel), quantity.sent);
-          if (state.measured) cell('measured', quantity.measured ? cellReader(quantity.measured.cells[row], panel) : null, quantity.measured);
-          if (state.error) cell('error', quantity.measured ? errorOf(quantity, row) : null, errorFormat(quantity));
-        });
-      });
-    }
-
     function paint() {
       if (record.panel.hidden) return;
       var time = now(page);
@@ -740,23 +574,15 @@ var TrajComparePanels = (function () {
     function render() {
       body.textContent = '';
       live = [];
-      block.setAttribute('data-tc-variant', variant);
-      var free = variant === 'table' || variant === 'across';   // the other three are side by side by nature
-      layoutChip.textContent = 'Columns: ' + (state.layout === 'quantity' || !free ? 'side by side' : 'split by source');
-      layoutChip.setAttribute('aria-pressed', state.layout === 'quantity' || !free ? 'true' : 'false');
-      layoutChip.disabled = !free;
+      layoutChip.textContent = 'Columns: ' + (state.layout === 'quantity' ? 'side by side' : 'split by source');
+      layoutChip.setAttribute('aria-pressed', state.layout === 'quantity' ? 'true' : 'false');
       measuredChip.setAttribute('aria-pressed', state.measured ? 'true' : 'false');
       errorChip.setAttribute('aria-pressed', state.error ? 'true' : 'false');
-      if (variant === 'stacked') drawQuantityCells(false);
-      else if (variant === 'bars') drawQuantityCells(true);
-      else if (variant === 'cards') drawCards();
-      else if (variant === 'across') drawAcross();
-      else drawTable();
+      drawTable();
       paint();
     }
     if (page.transport) page.transport.onChange(paint);
     record.paints.push(paint);
-    pairedTables.push({ render: render });
     render();
   }
 
@@ -779,5 +605,5 @@ var TrajComparePanels = (function () {
     else part(page, record, host, panel, false);
   }
 
-  return { band: band, tab: tab, variants: VARIANTS };
+  return { band: band, tab: tab };
 })();

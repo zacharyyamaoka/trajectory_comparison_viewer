@@ -248,7 +248,7 @@ def test_the_panels_follow_the_transport_in_the_real_page(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-# ── round 3 (2026-11-28): a tab of several panels, and the paired sent / measured table with its variants ────────────
+# ── round 3 (2026-11-28): a tab of several panels, and the paired sent / measured table ─────────────────────────────
 
 
 def _paired():
@@ -306,8 +306,10 @@ const { chromium } = require(process.argv[2]);
     // no band above the stage: it is inside the Recipe tab
     assert.equal(await page.locator('[data-tc-step-band]').count(), 0);
 
-    // variant 1 as it starts: each quantity's sent, measured and error side by side
-    assert.equal(await table.getAttribute('data-tc-variant'), 'table');
+    // as it starts: each quantity's sent, measured and error side by side; one drawing, no variant drop-down
+    // (Zach picked "Numbers side by side", 2026-11-28)
+    assert.equal(await page.locator('[data-tc-variant-pick]').count(), 0);
+    assert.equal(await table.getAttribute('data-tc-variant'), null);
     assert.deepEqual(await heads(), ['Joint', 'Servo', 'sent', 'measured', 'Δ', 'effort cap [N·m]']);
     assert.equal(await cell('elbow', 'position:sent'), '+10.00');
     assert.equal(await cell('elbow', 'position:measured'), '+8.50');
@@ -329,32 +331,12 @@ const { chromium } = require(process.argv[2]);
     assert.equal(await cell('elbow', 'position:error'), '+1.50');
     await press('layout');
 
-    // the drop-down: five variants, each showing the same three numbers; the pick is remembered
-    const pick = page.locator('[data-tc-variant-pick] select');
-    assert.equal(await pick.locator('option').count(), 5);
-    for (const id of ['stacked', 'bars']) {
-      await pick.selectOption(id);
-      assert.equal(await table.getAttribute('data-tc-variant'), id);
-      const pair = table.locator('[data-tc-row="elbow"] [data-tc-cell="position"]');
-      assert.equal(await pair.locator('[data-tc-part="sent"]').innerText(), '+10.00');
-      assert.equal(await pair.locator('[data-tc-part="measured"]').innerText(), '+8.50');
-      assert.match(await pair.locator('[data-tc-part="error"]').innerText(), /Δ\s*\+1\.50/);
-      assert.equal(await table.locator('[data-tc-toggle="layout"]').isDisabled(), true);
-    }
-    // bars: the sent mark sits at 10 of this row's 0 … 19 range (measured reaches -1.5 … 17.5)
-    const track = await table.locator('[data-tc-row="elbow"] .tc-pn-bar').boundingBox();
-    const mark = await table.locator('[data-tc-row="elbow"] .tc-pn-mark.sent').boundingBox();
-    assert.ok(Math.abs((mark.x + mark.width / 2 - track.x) / track.width - (10 + 1.5) / (19 + 1.5)) < 0.02);
-    await pick.selectOption('cards');
-    assert.equal(await table.locator('.tc-pn-card').count(), 2);
-    assert.equal(await cell('elbow', 'position:error'), '+1.50');
-    assert.equal(await cell('elbow', 'Servo'), 'CAN 12');
-    await pick.selectOption('across');
-    assert.deepEqual(await table.locator('thead th').allInnerTexts(), ['', 'shoulder', 'elbow']);
-    assert.equal(await table.locator('tbody tr').count(), 5);
-    assert.equal(await table.locator('tbody tr').nth(3).locator('[data-tc-row="elbow"]').innerText(), '+1.50');
+    // the switches are remembered across a reload
+    await press('error');
     await page.reload();
-    assert.equal(await page.locator('[data-tc-playhead-table="sent"]').getAttribute('data-tc-variant'), 'across');
+    assert.deepEqual(await page.locator('[data-tc-playhead-table="sent"] thead tr').last().locator('th').allInnerTexts(),
+                     ['Joint', 'Servo', 'sent', 'measured', 'effort cap [N·m]']);
+    await page.locator('[data-tc-playhead-table="sent"] [data-tc-toggle="error"]').click();
 
     // the Recipe tab holds the band (laid out when the tab opens) over the outline
     await page.getByRole('tab', { name: 'Recipe' }).click();
@@ -372,7 +354,7 @@ const { chromium } = require(process.argv[2]);
 
 @pytest.mark.skipif(not (PLAYWRIGHT.is_dir() and CHROME.is_file() and shutil.which("node")),
                     reason="needs Node Playwright and Chrome")
-def test_the_paired_table_its_switches_and_variants_in_the_real_page(tmp_path):
+def test_the_paired_table_and_its_switches_in_the_real_page(tmp_path):
     recipe, primitives, now, log, outline = _panels()
     report = write_comparison_report(
         _comparison(panels=[_paired(), PanelTab("Recipe", [recipe, primitives, outline]), log]), tmp_path)

@@ -29,9 +29,9 @@ Two more things since 2026-11-28 (Zach's third review of the JointCommandSequenc
   recipe, as that basically shows us the timeline across the screen instead of down".
 - ``PlayheadColumn(quantity=..., role="sent" | "measured")``: columns that say they are the sent and the measured
   value of one quantity get three switches on the page (columns by source or side by side per quantity, show measured,
-  show the error = sent − measured) and five ways to draw the table, picked from the bottom-right drop-down
-  (``[data-tc-variant-pick]``, remembered). WHY: "have the measured values ... close to the command being sent so the
-  eye doesn't need to do as much work"; the drop-down is his standard for variants he has not picked between yet.
+  show the error = sent − measured), each remembered. WHY: "have the measured values ... close to the command being
+  sent so the eye doesn't need to do as much work". One drawing, numbers side by side: round 3 offered five behind a
+  drop-down and Zach picked that one (2026-11-28), so the other four and the drop-down went.
 
 Text is the caller's, shown as given (truthful rendering): a long cell wraps, it is never cut. Times are seconds on the
 comparison's clock; numbers are shown in the unit the caller names, so convert angles to degrees before handing them over.
@@ -169,7 +169,7 @@ class PlayheadColumn:
 
     ``quantity`` + ``role``: this column is the ``"sent"`` or the ``"measured"`` value of that quantity
     (``"position"``). A table with such pairs gets the page's switches (by source / side by side, show measured, show
-    error) and its variants; the error is sent − measured wherever both are numbers. One sent and at most one measured
+    error); the error is sent − measured wherever both are numbers. One sent and at most one measured
     column per quantity."""
 
     title: str

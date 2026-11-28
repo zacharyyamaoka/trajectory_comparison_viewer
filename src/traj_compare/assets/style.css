@@ -1452,43 +1452,6 @@ code.tc-pn-read-label { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, m
 .tc-pn-subheading:first-of-type { margin-top: 2px; }
 .tc-pn-paired .tc-pn-chips { margin-bottom: 8px; }
 .tc-pn-paired .tc-pn-clock { margin: 0 6px 0 0; }
-.tc-pn-chip:disabled { opacity: 0.55; cursor: default; }
-.tc-pn-table td.kind-measured, .tc-pn-pair .measured { color: var(--pn-muted); }
-.tc-pn-table td.kind-error, .tc-pn-pair .error { color: var(--pn-accent); }
+.tc-pn-table td.kind-measured { color: var(--pn-muted); }
+.tc-pn-table td.kind-error { color: var(--pn-accent); }
 .tc-pn-table td.kind-sent { font-weight: 600; }
-.tc-pn-across tbody tr.block-start th, .tc-pn-across tbody tr.block-start td { border-top: 2px solid var(--pn-line); }
-.tc-pn-across thead th.num { text-align: right; }
-.tc-pn-pair { display: grid; justify-items: end; row-gap: 1px; white-space: nowrap; }
-.tc-pn-pair .sent { font-weight: 600; }
-.tc-pn-pair .measured, .tc-pn-pair .error { font-size: 11.5px; }
-.tc-pn-pair .measured::before { content: 'measured '; font-size: 10.5px; }
-.tc-pn-pair.inline { display: flex; justify-content: flex-end; column-gap: 10px; align-items: baseline; margin-top: 3px; }
-.tc-pn-pair.inline .measured::before { content: '○ '; }
-.tc-pn-pair.inline .sent::before { content: '▮ '; color: var(--pn-accent); font-weight: 400; }
-.tc-pn-table td.pair { min-width: 11em; }
-.tc-pn-bar { position: relative; height: 12px; border-radius: 6px; background: var(--pn-head); border: 1px solid var(--pn-soft); }
-.tc-pn-mark { position: absolute; top: -2px; }
-.tc-pn-mark.sent { width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--pn-accent); }
-.tc-pn-mark.measured { width: 10px; height: 10px; margin-left: -5px; top: 0; border-radius: 50%; border: 2px solid var(--pn-ink);
-  background: var(--pn-paper); box-sizing: border-box; }
-.tc-pn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
-.tc-pn-card { background: var(--pn-paper); border: 1px solid var(--pn-line); border-radius: 8px; padding: 8px 10px; }
-.tc-pn-card header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 6px; font-size: 12.5px; }
-.tc-pn-fact { color: var(--pn-ink); font-size: 12px; }
-.tc-pn-fact .label { color: var(--pn-muted); font-size: 11px; }
-.tc-pn-card .tc-pn-table th.num { text-align: right; }
-/* WHY not sticky and free to wrap inside a card: a long quantity name pushed the three numbers out of the card and the
-   sticky heading covered them (seen on the first six-joint page) */
-.tc-pn-card .tc-pn-table th.row-title { position: static; white-space: normal; }
-.tc-pn-card .tc-pn-table { table-layout: auto; }
-.tc-pn-card .tc-pn-table td.num { width: 1%; }
-.tc-variant-pick { position: fixed; right: 12px; bottom: 48px; z-index: 61; display: flex; align-items: center; gap: 6px;
-  padding: 4px 8px; border: 1px solid #dddcd6; border-radius: 8px; background: #fcfcfb; color: #6b6a66; font-size: 12px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); }
-.tc-variant-pick select { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid #cfcec8; border-radius: 5px;
-  background: #fcfcfb; color: #0b0b0b; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tc-variant-pick { border-color: #383834; background-color: #262625; color: #a8a7a4; box-shadow: 0 1px 6px rgba(248, 248, 248, 0.14); }
-  :root:not([data-theme="light"]) .tc-variant-pick select { border-color: #42413e; background-color: #262625; color: #dad9d7; } }
-:root[data-theme="dark"] .tc-variant-pick { border-color: #383834; background-color: #262625; color: #a8a7a4; box-shadow: 0 1px 6px rgba(248, 248, 248, 0.14); }
-:root[data-theme="dark"] .tc-variant-pick select { border-color: #42413e; background-color: #262625; color: #dad9d7; }

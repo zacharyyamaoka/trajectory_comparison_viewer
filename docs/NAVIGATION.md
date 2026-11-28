@@ -195,8 +195,8 @@ the JointCommandSequence viewer asked for it, Zach 2026-11-27, "grow it out of T
 - `PanelTab` (2026-11-28) is one tab of several panels, top to bottom; its `StepTrack`s draw their band inside the tab
   (`payload["panels"]["tabs"]` entry `{"kind": "group", "parts": [{"kind": "band", "tracks": [...]}, ...]}`).
 - A `PlayheadTable` whose columns carry `quantity` and `role` (`sent` / `measured`) is drawn as the paired table: switches
-  `[data-tc-toggle="layout" | "measured" | "error"]`, cells `[data-tc-cell="<quantity>:sent|measured|error"]`, and the
-  variant drop-down `[data-tc-variant-pick]` (the table carries `data-tc-variant`). Error = sent − measured.
+  `[data-tc-toggle="layout" | "measured" | "error"]` and cells `[data-tc-cell="<quantity>:sent|measured|error"]`, numbers
+  side by side (the round-3 variant drop-down went once Zach picked that drawing, 2026-11-28). Error = sent − measured.
 - `#t=<seconds>` (alone or with `#tab=`) opens any report at that instant.
 - Rerun: the layouts skip panel tabs (no container yet); nothing else about a recording changes.
 

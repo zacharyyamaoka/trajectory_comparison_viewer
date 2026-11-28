@@ -267,9 +267,8 @@ tab holding several panels top to bottom; `StepTrack`s inside it draw their band
 recipe across the screen over the same recipe down it). And `PlayheadColumn(..., quantity="position", role="sent")` /
 `role="measured"` tells a `PlayheadTable` which columns are the sent and the measured value of one quantity: the page then
 puts them beside each other with their error (sent − measured), under three remembered switches (`[data-tc-toggle]`:
-columns side by side or split by source, show measured, show error), and offers five ways to draw the table from a
-bottom-right drop-down `[data-tc-variant-pick]` (numbers side by side, stacked cells, bars, a card per row, rows across;
-temporary, until one is picked).
+columns side by side or split by source, show measured, show error). One drawing, numbers side by side: Zach picked it
+from five on 2026-11-28, so the others and their drop-down went.
 
 All three follow the page's one transport (the time lane, a hovered plot, Space). `report.html#tab=panel-now&t=1.25`
 opens a panel tab at an instant (`#t=` works on any report). Text is shown as given: a long cell wraps, it is never
