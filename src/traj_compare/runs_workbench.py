@@ -831,12 +831,18 @@ _INDEX = """<!doctype html>
   #tc .dw-frame > data-fold[fold="always"] {{ width: auto; padding: 8px 6px 0 8px; border-right: 0; }}
   #tc .dw-frame > data-fold[fold="always"] + .dw-rail-handle {{ display: none !important; }}
   data-workbench {{ display: block; --data-height: calc(100vh - 40px); }}
+  /* WHY both forms: the OS scheme by default, and <html data-theme="light|dark"> pins it -- data-ui's own switch, so the
+     host strip and the stock workbench under it never disagree */
   @media (prefers-color-scheme: dark) {{
-    body {{ background: #111113; color: #e6edf3; }}
-    #host .sub {{ color: #9198a1; }}
-    #host button {{ background: #161b22; border-color: #30363d; }}
-    #warn {{ color: #e3b341; background: #272115; border-color: #6c5418; }}
+    :root:not([data-theme="light"]) body {{ background: #111113; color: #e6edf3; }}
+    :root:not([data-theme="light"]) #host .sub {{ color: #9198a1; }}
+    :root:not([data-theme="light"]) #host button {{ background: #161b22; border-color: #30363d; }}
+    :root:not([data-theme="light"]) #warn {{ color: #e3b341; background: #272115; border-color: #6c5418; }}
   }}
+  :root[data-theme="dark"] body {{ background: #111113; color: #e6edf3; }}
+  :root[data-theme="dark"] #host .sub {{ color: #9198a1; }}
+  :root[data-theme="dark"] #host button {{ background: #161b22; border-color: #30363d; }}
+  :root[data-theme="dark"] #warn {{ color: #e3b341; background: #272115; border-color: #6c5418; }}
 </style>
 </head>
 <body>

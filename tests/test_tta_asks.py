@@ -185,7 +185,7 @@ def test_rows_choice_reaches_the_page_for_its_footer(tmp_path):
 # ── 3. dark mode: generated from the light rules, so the light page is today's ─────────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ["style.css", "dataset.css"])
+@pytest.mark.parametrize("name", ["style.css", "dataset.css", "coverage.css"])
 def test_dark_block_is_the_generated_one_and_follows_the_system_theme(name):
     from traj_compare import _theme
 

@@ -195,6 +195,17 @@
 
   // ---------------------------------------------------------------- charts
   function destroy() { charts.forEach(function (c) { c.destroy(); }); charts = []; }
+  // WHY: uPlot paints its axes on a canvas in a fixed near-black ink, unreadable on the dark page. In dark (the OS
+  // scheme unless <html data-theme> pins it, as runs_target.css) the axes take the page's own --mut2/--line2; the light
+  // page keeps uPlot's stock axes exactly as before.
+  function axisInk(axis) {
+    var pin = document.documentElement.getAttribute('data-theme');
+    var dark = pin ? pin === 'dark' : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (!dark) return axis;
+    var css = getComputedStyle(document.documentElement);
+    var mut = css.getPropertyValue('--mut2').trim(), line = css.getPropertyValue('--line2').trim();
+    return Object.assign({ stroke: mut, grid: { stroke: line, width: 1 }, ticks: { stroke: line, width: 1 } }, axis);
+  }
   function chart(host, title, unit, t, layers) {
     var box = el('div', 'tv-chart', host);
     var tt = el('div', 't', box, title); var rate = el('span', '', tt, layers.rate); rate.setAttribute('data-tc-drawn-rate', '');
@@ -204,7 +215,7 @@
     var width = Math.max(300, box.getBoundingClientRect().width - 22);
     charts.push(new uPlot({ width: width, height: 210, legend: { show: false }, cursor: { drag: { x: true, y: false } },
       scales: { x: { time: false } },
-      axes: [{ values: function (u, v) { return v.map(function (x) { return x + ' s'; }); } }, { values: function (u, v) { return v.map(function (x) { return x + unit; }); }, size: 54 }],
+      axes: [axisInk({ values: function (u, v) { return v.map(function (x) { return x + ' s'; }); } }), axisInk({ values: function (u, v) { return v.map(function (x) { return x + unit; }); }, size: 54 })],
       series: [{}].concat(layers.series), bands: layers.bands }, [t].concat(layers.data), plotHost));
   }
   function layersFor(members, get, n) {

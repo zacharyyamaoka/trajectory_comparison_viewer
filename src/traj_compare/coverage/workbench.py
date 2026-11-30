@@ -803,10 +803,13 @@ _INDEX = """<!doctype html>
   header p {{ margin: 0; color: #57606a; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
   /* the element's own height: the window less the header */
   data-workbench {{ display: block; --data-height: calc(100vh - 44px); }}
+  /* WHY both forms (data-ui's convention): the OS scheme by default, <html data-theme="light|dark"> pins it */
   @media (prefers-color-scheme: dark) {{
-    body {{ background: #111113; color: #e6edf3; }}
-    header p {{ color: #9198a1; }}
+    :root:not([data-theme="light"]) body {{ background: #111113; color: #e6edf3; }}
+    :root:not([data-theme="light"]) header p {{ color: #9198a1; }}
   }}
+  :root[data-theme="dark"] body {{ background: #111113; color: #e6edf3; }}
+  :root[data-theme="dark"] header p {{ color: #9198a1; }}
 </style>
 </head>
 <body>
@@ -831,7 +834,9 @@ _EMBED = """<!doctype html>
 <link rel="stylesheet" href="{kit}/data-ui.css">
 <style>
   body {{ margin: 0; font: 14px system-ui, sans-serif; background: #eef0f3; color: #1f2328; }}
-  #host-header {{ height: 48px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #1f2937; color: #fff; }}
+  /* WHY a light header in the light theme (2026-11-30): the fake host's chrome follows the theme like the rest of the
+     page; the old always-dark header read as a dark page under a light OS (theme_check) */
+  #host-header {{ height: 48px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #f6f8fa; color: #1f2328; border-bottom: 1px solid #d0d7de; box-sizing: border-box; }}
   #host-header b {{ font-size: 15px; }}
   #host-main {{ display: flex; }}
   #host-sidebar {{ width: 200px; min-height: calc(100vh - 48px); background: #fff; border-right: 1px solid #d0d7de; padding: 12px; box-sizing: border-box; }}
@@ -842,12 +847,19 @@ _EMBED = """<!doctype html>
   #host-slot {{ width: 1000px; height: 680px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; overflow: hidden; position: relative; }}
   /* the host gives the component its slot; nothing else */
   #host-slot > data-workbench {{ height: 100%; }}
+  /* WHY both forms (data-ui's convention): the OS scheme by default, <html data-theme="light|dark"> pins it */
   @media (prefers-color-scheme: dark) {{
-    body {{ background: #0d1117; color: #e6edf3; }}
-    #host-sidebar, #host-slot {{ background: #111113; border-color: #30363d; }}
-    #host-sidebar div {{ color: #9198a1; }}
-    #host-sidebar div.on {{ background: #1f2a44; color: #e6edf3; }}
+    :root:not([data-theme="light"]) body {{ background: #0d1117; color: #e6edf3; }}
+    :root:not([data-theme="light"]) #host-header {{ background: #1f2937; color: #fff; border-color: #30363d; }}
+    :root:not([data-theme="light"]) #host-sidebar, :root:not([data-theme="light"]) #host-slot {{ background: #111113; border-color: #30363d; }}
+    :root:not([data-theme="light"]) #host-sidebar div {{ color: #9198a1; }}
+    :root:not([data-theme="light"]) #host-sidebar div.on {{ background: #1f2a44; color: #e6edf3; }}
   }}
+  :root[data-theme="dark"] body {{ background: #0d1117; color: #e6edf3; }}
+  :root[data-theme="dark"] #host-header {{ background: #1f2937; color: #fff; border-color: #30363d; }}
+  :root[data-theme="dark"] #host-sidebar, :root[data-theme="dark"] #host-slot {{ background: #111113; border-color: #30363d; }}
+  :root[data-theme="dark"] #host-sidebar div {{ color: #9198a1; }}
+  :root[data-theme="dark"] #host-sidebar div.on {{ background: #1f2a44; color: #e6edf3; }}
 </style>
 </head>
 <body>

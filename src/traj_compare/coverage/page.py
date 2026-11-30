@@ -64,6 +64,15 @@ def _siblings(siblings: Iterable[Mapping[str, Any] | Sequence[Any]]) -> list[dic
     return out
 
 
+# WHY a light card for the 2-D canvases in the dark theme (2026-11-30): coverage.js paints its figures (heat maps where
+# white = empty, ridgelines, polar plots) in light-theme colours on a transparent canvas, so on the dark page their labels
+# and axes vanished. On a light card they read exactly as in the light theme; the HTML around them goes dark with
+# coverage.css. The OS scheme decides unless <html data-theme> pins it (data-ui's convention); the 3-D stage is already
+# white (coverage3d.js).
+_CANVAS_CARD = ("@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) #cov-root canvas { background: #fcfcfb; border-radius: 4px; } }"
+                " :root[data-theme='dark'] #cov-root canvas { background: #fcfcfb; border-radius: 4px; }")
+
+
 def write_coverage_page(
     payload: Mapping[str, Any],
     path: Path | str,
@@ -117,6 +126,7 @@ def write_coverage_page(
 <title>{html.escape(title)} · coverage</title>
 <style>{_asset("style.css")}</style>
 <style>{_asset("coverage.css")}</style>
+<style>{_CANVAS_CARD}</style>
 </head>
 <body>
 <div class='cov' data-cov-page>

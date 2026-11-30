@@ -116,6 +116,9 @@ def find_sites(root: Path) -> list[Path]:
     return [root / path for path in sorted(found)]
 
 
+_SITES_DARK = "--bg:#111113;--card:#18181b;--ink:#e6edf3;--mut:#9198a1;--line:#30363d;color-scheme:dark"
+
+
 def landing_page(root: Path) -> str:
     """The page ``GET /`` answers when the root has no index.html: one link per site, with its title and run count."""
     items = []
@@ -134,10 +137,16 @@ def landing_page(root: Path) -> str:
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sites</title>'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<style>body{font:15px/1.5 system-ui,sans-serif;margin:32px auto;max-width:760px;padding:0 16px;color:#2c2c2a;"
-        "background:#fafaf8}h1{font-size:22px;margin:0 0 4px}p{color:#6b6a65;margin:0 0 18px}ul{list-style:none;padding:0}"
-        "li{margin:0 0 8px}a{display:block;padding:12px 16px;border:1px solid #deddd8;border-radius:8px;background:#fff;"
-        "color:#2c2c2a;text-decoration:none}a:hover{border-color:#7c5cc4}</style></head>"
+        # WHY tokens on :root, and the page colour on html: dark follows the OS scheme unless <html data-theme> pins it
+        # (data-ui's convention); the light values are the page's original ones.
+        "<style>:root{--bg:#fafaf8;--card:#fff;--ink:#2c2c2a;--mut:#6b6a65;--line:#deddd8}"
+        f"@media (prefers-color-scheme: dark){{:root:not([data-theme=light]){{{_SITES_DARK}}}}}"
+        f":root[data-theme=dark]{{{_SITES_DARK}}}"
+        "html{background:var(--bg);color:var(--ink)}"
+        "body{font:15px/1.5 system-ui,sans-serif;margin:32px auto;max-width:760px;padding:0 16px;color:var(--ink);"
+        "background:var(--bg)}h1{font-size:22px;margin:0 0 4px}p{color:var(--mut);margin:0 0 18px}ul{list-style:none;padding:0}"
+        "li{margin:0 0 8px}a{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);"
+        "color:var(--ink);text-decoration:none}a:hover{border-color:#7c5cc4}</style></head>"
         "<body><h1>Sites</h1><p>Every dataset site below this folder; a run's report is built when you first open it.</p>"
         f"{body}</body></html>"
     )

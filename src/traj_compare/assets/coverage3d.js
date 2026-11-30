@@ -178,7 +178,7 @@
 .cov3d-tip { position: absolute; left: 0; top: 0; pointer-events: none; display: none; z-index: 2;
   background: rgba(252,252,251,.97); border: 1px solid #cfcec8; border-radius: 4px; padding: 3px 7px;
   font: 11.5px/1.35 ${FONT}; color: #22211f; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.10); }
-.cov3d-hint { position: absolute; left: 8px; bottom: 6px; font: 10.5px ${FONT}; color: #9a9993; pointer-events: none; }
+.cov3d-hint { position: absolute; left: 8px; bottom: 6px; font: 10.5px ${FONT}; color: #8a8983; pointer-events: none; }
 .cov3d-controls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 6px 0 0;
   font: 12px ${FONT}; color: #52514e; }
 .cov3d-controls:empty { display: none; }
@@ -222,6 +222,40 @@
 .cov3d-switch select { font: 12.5px ${FONT}; padding: 4px 6px; border: 1px solid #cfcec8; border-radius: 6px;
   background: #fff; color: #0b0b0b; max-width: 330px; }
 .cov3d-empty { padding: 30px; color: #8a8983; font: 13px ${FONT}; }
+/* dark theme (2026-11-30): the text and controls AROUND the stage follow the page, mapped with traj_compare._theme's
+   rule; the stage itself (and the white = empty swatch) stays white, a light card whose labels read as in light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cov3d-controls { color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-controls output { color: #f1f1f1; }
+  :root:not([data-theme="light"]) .cov3d-legend { color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-cbar .t { color: #dad9d7; }
+  :root:not([data-theme="light"]) .cov3d-cbar .bar { border-color: #42413e; }
+  :root:not([data-theme="light"]) .cov3d-cbar .ticks { color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-cbar .note { color: #767571; }
+  :root:not([data-theme="light"]) .cov3d-cbar .chips i { border-color: rgba(248, 248, 248, .12); }
+  :root:not([data-theme="light"]) .cov3d-proposal h3 { color: #dad9d7; }
+  :root:not([data-theme="light"]) .cov3d-proposal .what { color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-proposal details { color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-proposal summary { color: #dad9d7; }
+  :root:not([data-theme="light"]) .cov3d-switch { background-color: #262625; border-color: #42413e; box-shadow: 0 2px 12px rgba(248, 248, 248, .14); color: #a8a7a4; }
+  :root:not([data-theme="light"]) .cov3d-switch select { border-color: #42413e; background-color: #282828; color: #f1f1f1; }
+  :root:not([data-theme="light"]) .cov3d-empty { color: #767571; }
+}
+:root[data-theme="dark"] .cov3d-controls { color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-controls output { color: #f1f1f1; }
+:root[data-theme="dark"] .cov3d-legend { color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-cbar .t { color: #dad9d7; }
+:root[data-theme="dark"] .cov3d-cbar .bar { border-color: #42413e; }
+:root[data-theme="dark"] .cov3d-cbar .ticks { color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-cbar .note { color: #767571; }
+:root[data-theme="dark"] .cov3d-cbar .chips i { border-color: rgba(248, 248, 248, .12); }
+:root[data-theme="dark"] .cov3d-proposal h3 { color: #dad9d7; }
+:root[data-theme="dark"] .cov3d-proposal .what { color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-proposal details { color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-proposal summary { color: #dad9d7; }
+:root[data-theme="dark"] .cov3d-switch { background-color: #262625; border-color: #42413e; box-shadow: 0 2px 12px rgba(248, 248, 248, .14); color: #a8a7a4; }
+:root[data-theme="dark"] .cov3d-switch select { border-color: #42413e; background-color: #282828; color: #f1f1f1; }
+:root[data-theme="dark"] .cov3d-empty { color: #767571; }
 `;
   }
 
