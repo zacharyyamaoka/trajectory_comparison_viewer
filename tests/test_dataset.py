@@ -82,6 +82,15 @@ def test_default_pairs_are_target_to_each_then_each_to_each():
     assert default_pairs(["real"]) == [("reference", "real")]
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), np.float64("nan")])
+def test_a_non_finite_tag_is_refused_at_write_time_not_written_as_bare_nan(tmp_path, bad):
+    # WHY: a NaN tag reached index.html as a bare NaN token; JSON.parse refused it and the Dataset page rendered blank (2026-11-30)
+    run = make_run(0)
+    run.tags = {**run.tags, "speed": bad}
+    with pytest.raises(ValueError, match="finite"):
+        write_dataset_report([run], tmp_path, title="NaN tag")
+
+
 def test_rows_equal_robot_msgs_for_every_pair_with_tags_as_columns(tmp_path):
     runs = [make_run(i) for i in range(3)]
     write_dataset_report(runs, tmp_path, title="Wrist coverage")

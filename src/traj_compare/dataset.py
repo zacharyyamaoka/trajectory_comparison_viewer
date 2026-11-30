@@ -348,6 +348,11 @@ def _tag_value(value: Any) -> Tag:
         value = value.item()
     if not isinstance(value, (str, int, float, bool)):
         raise TypeError(f"a tag is a str, int, float or bool, got {type(value).__name__}: {value!r}")
+    # WHY (2026-11-30, bam_rack_twin's runs viewer): a NaN or inf tag was written into index.html's JSON as a bare NaN token, which
+    # JSON.parse refuses, so the whole Dataset page rendered blank with no error at write time. Refuse it here, naming the value;
+    # an unknown tag is left out of the run's tags instead.
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"a tag must be finite (leave an unknown tag out), got {value!r}")
     return value
 
 
