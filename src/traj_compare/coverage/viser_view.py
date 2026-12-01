@@ -585,7 +585,8 @@ def serve_coverage(payload: Mapping[str, Any], *, port: int = 0, title: str | No
     if payload.get("schema") != "traj_compare.coverage/1":
         raise ValueError(f"not a coverage payload: schema {payload.get('schema')!r}")
     # WHY light: empty is white on the page and in the PNGs (Zach 2026-11-19, "so its clear that white means empty");
-    # on viser's dark background a never-visited cell would read as a black hole instead.
+    # on viser's dark background a never-visited cell would read as a black hole instead. Kept pinned, not
+    # dark_mode="auto", in the 2026-11-30 light/dark sweep: white means empty here as in the PNG renders.
     viewer = Viewer(ViewerConfig(title=title or payload.get("title") or "Trajectory coverage", port=port,
                                  dark_mode=False, grid_size=2.0))
     try:

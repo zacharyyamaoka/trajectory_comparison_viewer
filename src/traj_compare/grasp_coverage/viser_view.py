@@ -236,7 +236,8 @@ def serve_grasp_coverage(payload: Mapping[str, Any], *, port: int = 0, title: st
         raise ValueError(f"not a grasp_coverage payload ({SCHEMA}): schema {payload.get('schema')!r}")
     low, high = (np.asarray(corner, float) for corner in payload["position"]["bounds"])
     grid = max(0.2, 2.0 * math.ceil(float(np.max(high - low)) * 5) / 5)
-    # WHY light: empty is white everywhere else (Zach 2026-11-19, "so its clear that white means empty")
+    # WHY light: empty is white everywhere else (Zach 2026-11-19, "so its clear that white means empty"). Kept pinned, not
+    # dark_mode="auto", in the 2026-11-30 light/dark sweep: on a dark ground white empty cells would invert the meaning.
     viewer = Viewer(ViewerConfig(title=title or payload.get("title") or "Grasp coverage", port=port, dark_mode=False,
                                  grid_size=grid))
     try:
